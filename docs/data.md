@@ -67,8 +67,8 @@ README の「データ」の節に次を記載する（CC BY 4.0 の表示義務
 ## 生データの扱い
 
 - 生データはリポジトリに含めない（`data/raw/` は Git 管理外）
-- 取得スクリプトは #19 で作る。取得元は Zenodo（v1.0.0）とする
-- 手元のファイルは GitHub から取得したもの。Zenodo の収録ファイルとバイト単位で一致するかは #19 で照合する
+- 取得スクリプトは `src/data/download.py`。取得元は Zenodo（v1.0.0）で、zip の md5 と、取り出したファイルの SHA256 を確認する
+- 手元のファイルは GitHub から取得したもの。Zenodo の収録ファイルとバイト単位で一致するかは、作業環境から Zenodo に接続できず（403）未照合。取得スクリプトを実行すれば、SHA256 の確認で照合される
 
 ## 取得記録
 
@@ -84,4 +84,43 @@ SHA256：
 21cc77b3b2b7e2ab9eada00dd44b16c8405adb2c80796d6fa49f4c0522d041f4  README.md
 5b9a878217739c27e1b5732ebf26e0fc468e98c4a4ee383baba9156e746b070b  gowalla_categories_readjusted.json
 da34243e56b3ea4d3f7d44e953a9645459c1141c225a65c53b041866da74ac87  gowalla_category_structure.json
+```
+
+## 前処理
+
+`src/data/preprocess.py` で、生データから処理済みのチェックイン表と地点表を作る。設定は `configs/preprocess.yaml`。
+
+```sh
+uv run python -m src.data.download    # 生データの取得（data/raw/gowalla_ny/）
+uv run python -m src.data.preprocess  # 前処理（data/processed/gowalla_ny/）
+```
+
+処理の内容：
+
+- 完全に同じ行（ユーザー・地点・時刻が同じ）を除く。568 行（暫定。#20 の実測結果で見直す）
+- 対象都市圏の範囲（緯度 39.4〜41.7、経度 -75.5〜-71.7）の外のチェックインを異常座標として除く。現在のデータでは 0 行（暫定。#20 で見直す）。生データはすでに対象都市圏で抽出済み
+- 時刻は現地時間（タイムゾーンなし）のまま扱う。SNAP 版（UTC）とは結合しないため、変換しない
+- ユーザー・時刻の順に並べる。同じ時刻の行は元の順序を保つ
+- カテゴリは `ast.literal_eval` で解析する（`eval` は使わない）
+
+カテゴリの扱い：
+
+- 全行・全地点でカテゴリは1つ。複数ある場合や、1つの地点に複数の座標・カテゴリがある場合はエラーにする
+- データ中の 321 カテゴリは、すべて論文の調整版（`gowalla_categories_readjusted.json`）にある
+- 公式の階層（`gowalla_category_structure.json`）にないカテゴリが 86 種類（83,403 行）ある。Starbucks のようなブランド名で、調整版の木で親をたどり、最初に公式階層にあるカテゴリにまとめる（例：Starbucks → Coffee Shop）
+- カテゴリ名は木の名前にそろえる（データでは同じ ID に別名が付いていることがある。例：ID 18 は Asian / Asian Food）
+- 公式階層と調整版で、最上位が異なるカテゴリがある（例：Nightlife → Entertainment、Hotel は Travel → Residence）
+
+出力：
+
+| ファイル | 列 | 件数 |
+| --- | --- | --- |
+| `checkins.csv` | `userid`, `placeid`, `datetime`（現地時間） | 788,007 |
+| `places.csv` | `placeid`, `lat`, `lng`, `category_id`, `category_name`（細分類。ブランド名を含む）, `category`（公式階層のカテゴリ）, `top_category`（公式階層の最上位）, `activity_type`（論文の7行動タイプ） | 50,790 |
+
+SHA256（`data/processed/gowalla_ny/SHA256SUMS` にも出力する。`uv run pytest -m real_data` で確認できる）：
+
+```
+547ca159645b2505ddea1162a701cd4bda973ad49be508b80796ef9720924347  checkins.csv
+395dad333e1cce780f09c504cdc4cbee1ef40746b0012865a6f0f38a0439cb50  places.csv
 ```
