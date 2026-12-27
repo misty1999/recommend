@@ -89,7 +89,7 @@ da34243e56b3ea4d3f7d44e953a9645459c1141c225a65c53b041866da74ac87  gowalla_catego
 
 ## 前処理
 
-`src/data/preprocess.py` で、生データから処理済みのチェックイン表と地点表を作る。設定は `configs/preprocess.yaml`。
+`src/data/preprocess.py` で、生データから処理済みのチェックイン表と地点表を作る。設定は `configs/preprocess.yaml`。処理済みデータの品質の実測結果は [data-quality.md](data-quality.md)。
 
 ```sh
 uv run python -m src.data.download    # 生データの取得（data/raw/gowalla_ny/）
