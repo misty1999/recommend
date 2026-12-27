@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# データ（生データ・処理済みデータは Git 管理外。取得手順は README を参照）
+data/raw/
+data/processed/
+
+# モデルの重み
+*.pt
+*.pth
+*.ckpt
+
+# 実験の大きな出力
+experiments/**/outputs/
+
+# OS / エディタ
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,47 @@
+[project]
+name = "recommend"
+version = "0.1.0"
+description = "実世界の訪問履歴に基づくユーザーモデリングと、多目的強化学習を用いた地点推薦の比較評価"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "gymnasium",
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "torch",
+]
+
+[dependency-groups]
+dev = [
+    "jupyter",
+    "pytest",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+# GPU がない環境（ローカル WSL・CI）で使うため CPU 版の PyTorch を入れる
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "real_data: 実データが必要なテスト（CI では実行しない）",
+]
