@@ -21,5 +21,5 @@ def test_load_non_mapping_config(tmp_path):
     path = tmp_path / "list.yaml"
     path.write_text("- train\n", encoding="utf-8")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="辞書ではありません"):
         load_config(path)

@@ -3,7 +3,7 @@ name = "recommend"
 version = "0.1.0"
 description = "実世界の訪問履歴に基づくユーザーモデリングと、多目的強化学習を用いた地点推薦の比較評価"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi",
     "gymnasium",
