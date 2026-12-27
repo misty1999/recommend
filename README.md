@@ -56,7 +56,8 @@ config = load_config("configs/split.yaml")
 
 ## データ
 
-地点カテゴリ付き Gowalla（ニューヨーク都市圏, 2009-03〜2011-07）を使う。生データはリポジトリに含めない。取得手順は #19 で整備する。
+地点カテゴリ付き Gowalla（ニューヨーク都市圏, 2009-03〜2011-07）を使う。生データはリポジトリに含めない。取得手順は #19 で整備する。出典と利用条件の詳細は [docs/data.md](docs/data.md) を参照。
 
-- Rui Zhao, Yong Gao. *Discovering activity transition patterns in social media check-in behavior via temporal activity motifs*. Scientific Reports 15 (2025). https://doi.org/10.1038/s41598-025-14843-x
-- データ：https://github.com/piggyzxx/gowalla_check_in_dataset / https://doi.org/10.5281/zenodo.15067023
+- Rui Zhao, Yong Gao. *Discovering activity transition patterns in social media check-in behavior via temporal activity motifs*. Scientific Reports 15, 29030 (2025). https://doi.org/10.1038/s41598-025-14843-x
+- データ：Zhao, R., & Gao, Y. (2025). Gowalla check-in dataset (Version v1.0.0) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.15067024
+- ライセンス：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本リポジトリでは前処理・加工して使う
