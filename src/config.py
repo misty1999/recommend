@@ -9,4 +9,6 @@ def load_config(path: str | Path) -> dict:
         config = yaml.safe_load(f)
     if config is None:
         return {}
+    if not isinstance(config, dict):
+        raise ValueError(f"設定ファイルのトップレベルが辞書ではありません: {path}")
     return config

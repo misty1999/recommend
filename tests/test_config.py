@@ -1,3 +1,5 @@
+import pytest
+
 from src.config import load_config
 
 
@@ -13,3 +15,11 @@ def test_load_empty_config(tmp_path):
     path.write_text("", encoding="utf-8")
 
     assert load_config(path) == {}
+
+
+def test_load_non_mapping_config(tmp_path):
+    path = tmp_path / "list.yaml"
+    path.write_text("- train\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load_config(path)
