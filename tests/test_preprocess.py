@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.data.preprocess import build_category_table, parse_category, preprocess
+from src.data.preprocess import build_category_table, flatten, parse_category, preprocess
 
 STRUCTURE = {
     "spot_categories": [
@@ -73,6 +73,17 @@ def test_build_category_table():
     assert table.loc[2, "activity_type"] == "Residence"
     # 公式階層に対応しない調整版の最上位は含めない
     assert 3 not in table.index
+
+
+def test_flatten_uses_first_branch():
+    # 同じ ID が複数の枝にある場合は、最初に出てきた枝を使う
+    vineyard = {"name": "Vineyard", "url": "/categories/9"}
+    tree = [
+        {"name": "Food", "url": "/categories/1", "c": [vineyard]},
+        {"name": "Outdoors", "url": "/categories/2", "c": [vineyard]},
+    ]
+
+    assert [node["name"] for node in flatten(tree, "c")[9]] == ["Food", "Vineyard"]
 
 
 def test_preprocess():

@@ -100,6 +100,7 @@ uv run python -m src.data.preprocess  # 前処理（data/processed/gowalla_ny/�
 - 完全に同じ行（ユーザー・地点・時刻が同じ）を除く。568 行（暫定。#20 の実測結果で見直す）
 - 対象都市圏の範囲（緯度 39.4〜41.7、経度 -75.5〜-71.7）の外のチェックインを異常座標として除く。現在のデータでは 0 行（暫定。#20 で見直す）。生データはすでに対象都市圏で抽出済み
 - 時刻は現地時間（タイムゾーンなし）のまま扱う。SNAP 版（UTC）とは結合しないため、変換しない
+  - 夏時間の切り替えにより、ニューヨークの時刻としては存在しない時刻が 44 件、二通りに読める時刻が 20 件ある。並び順は時刻の表記どおりとし、この前後では経過時間が最大1時間ずれうる。経過時間を使う分析（#20・#22）では、この点に注意する
 - ユーザー・時刻の順に並べる。同じ時刻の行は元の順序を保つ
 - カテゴリは `ast.literal_eval` で解析する（`eval` は使わない）
 
@@ -110,6 +111,7 @@ uv run python -m src.data.preprocess  # 前処理（data/processed/gowalla_ny/�
 - 公式の階層（`gowalla_category_structure.json`）にないカテゴリが 86 種類（83,403 行）ある。Starbucks のようなブランド名で、調整版の木で親をたどり、最初に公式階層にあるカテゴリにまとめる（例：Starbucks → Coffee Shop）
 - カテゴリ名は木の名前にそろえる（データでは同じ ID に別名が付いていることがある。例：ID 18 は Asian / Asian Food）
 - 公式階層と調整版で、最上位が異なるカテゴリがある（例：Nightlife → Entertainment、Hotel は Travel → Residence）
+- 同じ ID が木の複数の枝にあるカテゴリがある。木を上から順にたどって最初に出てきた枝を使う。最上位まで変わるのは Vineyard（ID 157、Food と Outdoors）だけで、Food になる。ほかは中間の階層が違うだけで、出力は変わらない
 
 出力：
 
@@ -122,5 +124,5 @@ SHA256（`data/processed/gowalla_ny/SHA256SUMS` にも出力する。`uv run pyt
 
 ```
 547ca159645b2505ddea1162a701cd4bda973ad49be508b80796ef9720924347  checkins.csv
-395dad333e1cce780f09c504cdc4cbee1ef40746b0012865a6f0f38a0439cb50  places.csv
+e78948c5404b00ff876b4fbe7a6f29f38456640f943e5de3fad68f33f5fd0627  places.csv
 ```

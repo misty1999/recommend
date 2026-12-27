@@ -22,5 +22,5 @@ def test_preprocess_is_reproducible(tmp_path):
         "547ca159645b2505ddea1162a701cd4bda973ad49be508b80796ef9720924347"
     )
     assert sha256_file(tmp_path / "places.csv") == (
-        "395dad333e1cce780f09c504cdc4cbee1ef40746b0012865a6f0f38a0439cb50"
+        "e78948c5404b00ff876b4fbe7a6f29f38456640f943e5de3fad68f33f5fd0627"
     )

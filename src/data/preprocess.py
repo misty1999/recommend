@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.data.download import CHECKIN_CSV, READJUSTED_JSON, STRUCTURE_JSON, sha256_file
+from src.data.download import CHECKIN_CSV, READJUSTED_JSON, STRUCTURE_JSON, sha256_file, verify
 
 
 def parse_category(text: str) -> tuple[int, str]:
@@ -33,13 +33,18 @@ def category_id(url: str) -> int:
 
 
 def flatten(nodes: list[dict], key: str, path: list[dict] | None = None) -> dict[int, list[dict]]:
-    """カテゴリの木を「カテゴリ ID → 最上位からそのカテゴリまでのノードの列」に変換する。"""
+    """カテゴリの木を「カテゴリ ID → 最上位からそのカテゴリまでのノードの列」に変換する。
+
+    同じ ID が複数の枝にある場合は、木を上から順にたどって最初に出てきた枝を使う
+    （例: Vineyard は Food と Outdoors の両方にあり、Food になる）。
+    """
     path = path or []
     result = {}
     for node in nodes:
         node_path = path + [node]
-        result[category_id(node["url"])] = node_path
-        result.update(flatten(node.get(key, []), key, node_path))
+        result.setdefault(category_id(node["url"]), node_path)
+        for cid, child_path in flatten(node.get(key, []), key, node_path).items():
+            result.setdefault(cid, child_path)
     return result
 
 
@@ -128,4 +133,7 @@ def run(config: dict) -> None:
 if __name__ == "__main__":
     from src.config import load_config
 
-    run(load_config("configs/preprocess.yaml"))
+    config = load_config("configs/preprocess.yaml")
+    # 生データが記録と違う場合は、出力を更新せずに止める
+    verify(config["raw_dir"])
+    run(config)

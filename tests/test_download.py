@@ -1,3 +1,4 @@
+import hashlib
 import io
 import zipfile
 
@@ -40,6 +41,25 @@ def test_extract(tmp_path):
     assert (tmp_path / CHECKIN_CSV).read_bytes() == b"csv"
     assert (tmp_path / STRUCTURE_JSON).read_bytes() == b"structure"
     assert (tmp_path / READJUSTED_JSON).read_bytes() == b"readjusted"
+
+
+def test_download_keeps_existing_files_on_hash_mismatch(tmp_path, monkeypatch):
+    folder = "piggyzxx-gowalla_check_in_dataset-10d5ed5"
+    archive = make_zip(
+        {
+            f"{folder}/{CHECKIN_ZIP}": make_zip({CHECKIN_CSV: b"new"}),
+            f"{folder}/{STRUCTURE_JSON}": b"new",
+            f"{folder}/{READJUSTED_JSON}": b"new",
+        }
+    )
+    monkeypatch.setattr(download.urllib.request, "urlopen", lambda url: io.BytesIO(archive))
+    monkeypatch.setattr(download, "ZENODO_MD5", hashlib.md5(archive).hexdigest())
+    (tmp_path / CHECKIN_CSV).write_bytes(b"old")
+
+    with pytest.raises(ValueError):
+        download.download(tmp_path)
+
+    assert (tmp_path / CHECKIN_CSV).read_bytes() == b"old"
 
 
 def test_verify(tmp_path, monkeypatch):
