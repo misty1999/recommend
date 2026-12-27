@@ -36,6 +36,7 @@ READJUSTED = [
 CONFIG = {
     "drop_duplicates": True,
     "bbox": {"lat_min": 40.0, "lat_max": 41.0, "lng_min": -75.0, "lng_max": -73.0},
+    "min_gap_minutes": 10,
 }
 
 
@@ -122,6 +123,36 @@ def test_preprocess():
     ]
     assert places["placeid"].tolist() == [10, 20]
     assert places.loc[0, "category"] == "Coffee Shop"
+
+
+def test_preprocess_drops_short_gaps():
+    raw = pd.DataFrame(
+        {
+            "userid": [1, 1, 1, 2],
+            "placeid": [10, 20, 30, 20],
+            # ユーザー 1 の 2 行目は直前から 9 分、3 行目は直前（除いた行）から 10 分
+            "datetime": [
+                "2010-01-01 00:00:00",
+                "2010-01-01 00:09:00",
+                "2010-01-01 00:19:00",
+                "2010-01-01 00:05:00",
+            ],
+            "lat": [40.5, 40.6, 40.7, 40.6],
+            "lng": [-74.0, -74.0, -74.0, -74.0],
+            "spot_categories": [
+                category_text(2, "Travel"),
+                category_text(100, "Starbucks"),
+                category_text(10, "Coffee Shop"),
+                category_text(100, "Starbucks"),
+            ],
+        }
+    )
+
+    checkins, places = preprocess(raw, build_category_table(STRUCTURE, READJUSTED), CONFIG)
+
+    assert checkins[["userid", "placeid"]].values.tolist() == [[1, 10], [1, 30], [2, 20]]
+    # 除いた行にしか出てこない地点も、ほかのユーザーの行があれば残る
+    assert places["placeid"].tolist() == [10, 20, 30]
 
 
 def test_preprocess_rejects_place_with_two_categories():

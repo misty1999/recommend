@@ -96,6 +96,11 @@ def preprocess(
     # 時刻は現地時間（タイムゾーンなし）のまま扱う。同じ時刻の行は元の順序を保つ
     df = df.assign(datetime=pd.to_datetime(df["datetime"], format="%Y-%m-%d %H:%M:%S"))
     df = df.sort_values(["userid", "datetime"], kind="stable", ignore_index=True)
+
+    # 同じユーザーの直前の行から min_gap_minutes 分未満のチェックインを除く
+    # （実際の訪問と考えにくいため。0 なら除かない）
+    gap = df.groupby("userid")["datetime"].diff()
+    df = df[~(gap < pd.Timedelta(minutes=config["min_gap_minutes"]))].reset_index(drop=True)
     checkins = df[["userid", "placeid", "datetime"]]
 
     places = df[["placeid", "lat", "lng", "spot_categories"]].drop_duplicates()
