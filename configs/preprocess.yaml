@@ -1,0 +1,15 @@
+# 前処理（src/data/preprocess.py）の設定
+raw_dir: data/raw/gowalla_ny
+processed_dir: data/processed/gowalla_ny
+
+# 完全に同じ行（ユーザー・地点・時刻が同じ）を除くか
+# 暫定値。#20 の実測結果を見て見直す
+drop_duplicates: true
+
+# 対象都市圏（New York-Newark-Jersey City, NY-NJ-PA）の範囲。範囲外のチェックインは異常座標として除く
+# 暫定値。#20 の実測結果を見て見直す
+bbox:
+  lat_min: 39.4
+  lat_max: 41.7
+  lng_min: -75.5
+  lng_max: -71.7
