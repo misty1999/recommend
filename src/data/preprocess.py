@@ -112,6 +112,8 @@ def preprocess(
 
 def run(config: dict) -> None:
     raw_dir = Path(config["raw_dir"])
+    # 生データが記録と違う場合は、出力を更新せずに止める
+    verify(raw_dir)
     raw = pd.read_csv(raw_dir / CHECKIN_CSV, index_col=0)
     with open(raw_dir / STRUCTURE_JSON, encoding="utf-8") as f:
         structure = json.load(f)
@@ -133,7 +135,4 @@ def run(config: dict) -> None:
 if __name__ == "__main__":
     from src.config import load_config
 
-    config = load_config("configs/preprocess.yaml")
-    # 生データが記録と違う場合は、出力を更新せずに止める
-    verify(config["raw_dir"])
-    run(config)
+    run(load_config("configs/preprocess.yaml"))

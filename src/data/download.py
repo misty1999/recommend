@@ -5,7 +5,6 @@
 
 import hashlib
 import io
-import shutil
 import tempfile
 import urllib.request
 import zipfile
@@ -65,13 +64,14 @@ def download(raw_dir: str | Path) -> None:
     md5 = hashlib.md5(archive).hexdigest()
     if md5 != ZENODO_MD5:
         raise ValueError(f"Zenodo の zip の md5 が一致しません: {md5}")
-    # 照合に失敗したときに既存の生データを上書きしないよう、一時ディレクトリで照合してから配置する
-    with tempfile.TemporaryDirectory() as tmp:
+    # 照合に失敗したときに既存の生データを上書きしないよう、一時ディレクトリで照合してから配置する。
+    # 一時ディレクトリは保存先の中に作り、同じファイルシステム上で置き換える
+    Path(raw_dir).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=raw_dir) as tmp:
         extract(archive, tmp)
         verify(tmp)
-        Path(raw_dir).mkdir(parents=True, exist_ok=True)
         for name in EXPECTED_SHA256:
-            shutil.move(Path(tmp) / name, Path(raw_dir) / name)
+            (Path(tmp) / name).replace(Path(raw_dir) / name)
 
 
 if __name__ == "__main__":
