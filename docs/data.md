@@ -34,7 +34,7 @@
 
 | 対象 | ライセンス | 確認方法 |
 | --- | --- | --- |
-| データ（Zenodo v1.0.0） | CC BY 4.0（Creative Commons Attribution 4.0 International） | 2026-12-27 にレコードページを目視で確認（スクリーンショットは手元に保存） |
+| データ（Zenodo v1.0.0） | CC BY 4.0（Creative Commons Attribution 4.0 International） | 2026-12-27 にレコードページを目視で確認（スクリーンショットは #18 のコメントに添付） |
 | 論文 | CC BY 4.0 | Crossref のメタデータで確認 |
 | データ（GitHub） | LICENSE ファイルなし。README にも利用条件の記載なし | リポジトリを確認 |
 
