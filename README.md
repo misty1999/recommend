@@ -61,6 +61,7 @@ config = load_config("configs/split.yaml")
 ```sh
 uv run python -m src.data.download    # 生データの取得（data/raw/gowalla_ny/）
 uv run python -m src.data.preprocess  # 前処理（data/processed/gowalla_ny/）
+uv run python -m src.data.split       # 時系列分割（data/processed/gowalla_ny/split/）
 ```
 
 - Rui Zhao, Yong Gao. *Discovering activity transition patterns in social media check-in behavior via temporal activity motifs*. Scientific Reports 15, 29030 (2025). https://doi.org/10.1038/s41598-025-14843-x
