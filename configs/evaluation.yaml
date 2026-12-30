@@ -1,0 +1,17 @@
+# 実データでの評価（src/evaluation/evaluate.py）の設定
+processed_dir: data/processed/gowalla_ny
+split_dir: data/processed/gowalla_ny/split
+
+# 評価する期間。モデルやパラメータを選ぶ間は valid.csv。test.csv は最終評価（#30）で 1 回だけ使う
+eval_file: valid.csv
+
+# 推薦リストの長さ。Hit Rate・NDCG は @5 と @10、MRR はこの長さまでで計算する
+k: 10
+
+# カテゴリ人気度ベースライン
+category_popularity:
+  # 嗜好を数えるカテゴリの列（places.csv の列名）と、ユーザーの嗜好を全体の割合に向けて縮める強さ（疑似件数）
+  # 検証データの Hit@10（マクロ平均）で選んだ（docs/evaluation.md）。
+  # 列は activity_type・top_category・category、強さは 5・20・100・500 から
+  category: category
+  shrinkage: 20

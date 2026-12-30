@@ -74,8 +74,10 @@ def run(config: dict) -> None:
     )
     for name, df in [("検証", valid), ("テスト", test)]:
         known = df[df["known"]]
+        # 境界の設定によっては期間が空になる
+        share = f"{len(known) / len(df):.1%}" if len(df) else "―"
         print(
-            f"{name} {len(df)} 件のうち評価対象 {len(known)} 件（{len(known) / len(df):.1%}・"
+            f"{name} {len(df)} 件のうち評価対象 {len(known)} 件（{share}・"
             f"{known['userid'].nunique()} ユーザー）。"
             f"ユーザーが訓練にない {(~df['userid'].isin(train['userid'])).sum()} 件、"
             f"地点が訓練にない {(~df['placeid'].isin(train['placeid'])).sum()} 件"

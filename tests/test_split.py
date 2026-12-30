@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.data.split import filter_train, split, split_by_time
+from src.data.split import filter_train, run, split, split_by_time
 
 CONFIG = {
     "valid_start": "2010-02-01 00:00:00",
@@ -94,3 +94,14 @@ def test_split_marks_rows_known_in_training():
 
     assert valid["known"].tolist() == [True]
     assert test["known"].tolist() == [True]
+
+
+def test_run_handles_empty_period(tmp_path):
+    # テスト期間に行がない境界でも、出力と集計の表示まで終わる
+    rows = [[1, 10, "2010-01-01"], [1, 10, "2010-01-02"], [1, 10, "2010-02-01"]]
+    checkins(rows).to_csv(tmp_path / "checkins.csv", index=False)
+    config = {**CONFIG, "processed_dir": tmp_path, "split_dir": tmp_path / "split"}
+
+    run(config)
+
+    assert pd.read_csv(tmp_path / "split" / "test.csv").empty
