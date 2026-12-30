@@ -49,6 +49,25 @@ def git_commit() -> dict:
     return {"commit": commit, "dirty": bool(status)}
 
 
+def make_run_dir(name: str) -> Path:
+    """実行の記録のディレクトリを作る。
+
+    同じ秒に同じ名前の実行があれば末尾に -2, -3, ... を付ける。
+    既存のディレクトリは使わない（ほかの実行の記録を上書きしないため）。
+    """
+    base = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{name}"
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    run_dir = base
+    number = 1
+    while True:
+        try:
+            run_dir.mkdir()
+            return run_dir
+        except FileExistsError:
+            number += 1
+            run_dir = base.with_name(f"{base.name}-{number}")
+
+
 def save_run(
     name: str,
     module: str,
@@ -59,8 +78,7 @@ def save_run(
     timings: pd.DataFrame,
 ) -> Path:
     """実行の記録を保存し、保存先を返す。"""
-    run_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{name}"
-    run_dir.mkdir(parents=True)
+    run_dir = make_run_dir(name)
     with open(run_dir / "config.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
     meta = {

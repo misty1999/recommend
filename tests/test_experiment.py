@@ -1,12 +1,13 @@
 import json
 import random
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
 import torch
 
 from src import experiment
-from src.experiment import reproduce, save_run, set_seed
+from src.experiment import make_run_dir, reproduce, save_run, set_seed
 
 # 再現の確認で呼び出す、乱数を使う小さな実行モジュール
 RUNNER = """
@@ -51,3 +52,23 @@ def test_save_run_and_reproduce(tmp_path, monkeypatch):
     # 記録した結果と違えば一致しない
     pd.DataFrame({"model": {"score": 0.0}}).to_csv(run_dir / "results.csv", lineterminator="\n")
     assert not reproduce(run_dir)
+
+
+def test_make_run_dir_does_not_reuse_existing_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(experiment, "RUNS_DIR", tmp_path / "runs")
+
+    # 時刻を固定して、同じ秒の実行を再現する
+    class FixedDatetime:
+        @staticmethod
+        def now():
+            return datetime(2026, 12, 31, 0, 0, 0)
+
+    monkeypatch.setattr(experiment, "datetime", FixedDatetime)
+
+    names = [make_run_dir("evaluate").name for _ in range(3)]
+
+    assert names == [
+        "20261231-000000-evaluate",
+        "20261231-000000-evaluate-2",
+        "20261231-000000-evaluate-3",
+    ]
