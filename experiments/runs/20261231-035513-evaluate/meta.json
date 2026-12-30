@@ -1,0 +1,19 @@
+{
+  "module": "src.evaluation.evaluate",
+  "seed": 0,
+  "git": {
+    "commit": "1259fe0c07f097e332bce1876535066ddd28635a",
+    "dirty": false
+  },
+  "data_sha256": {
+    "data/processed/gowalla_ny/places.csv": "d764ffdb6ef345410a59cbc1cda660f68b40273d76597eddbd2d3acc2c22bf4e",
+    "data/processed/gowalla_ny/split/train.csv": "cf7ff1443490664f03e4a55da4bfc120ee32e3af0e89b9da672abce1aa6285a3",
+    "data/processed/gowalla_ny/split/valid.csv": "310b4944a39c52e13830b4a562174accd058d15717f1c7c1e0d4e894c0ad0095"
+  },
+  "models": {
+    "人気度": "PopularityRecommender",
+    "カテゴリ人気度": "CategoryPopularityRecommender",
+    "GeoMF": "GeoMFRecommender",
+    "GeoMF（カテゴリあり）": "GeoMFRecommender"
+  }
+}
