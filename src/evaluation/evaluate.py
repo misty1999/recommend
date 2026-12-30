@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.evaluation.metrics import category_entropy, hit_rate, ndcg, reciprocal_rank
+from src.models.geomf.model import GeoMFRecommender
 from src.models.popularity import CategoryPopularityRecommender, PopularityRecommender
 from src.recommendation.base import Recommender, State
 
@@ -110,11 +111,14 @@ def summarize(result: pd.DataFrame, n_candidates: int) -> dict:
 
 def build_models(config: dict) -> dict[str, Recommender]:
     category = config["category_popularity"]
+    geomf = config["geomf"]
     return {
         "人気度": PopularityRecommender(),
         "カテゴリ人気度": CategoryPopularityRecommender(
             category["category"], category["shrinkage"]
         ),
+        "GeoMF": GeoMFRecommender({**geomf, "use_category": False}, config["seed"]),
+        "GeoMF（カテゴリあり）": GeoMFRecommender({**geomf, "use_category": True}, config["seed"]),
     }
 
 
