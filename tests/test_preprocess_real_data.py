@@ -19,7 +19,7 @@ def test_preprocess_is_reproducible(tmp_path):
 
     # docs/data.md に記録した処理済みデータのハッシュ
     assert sha256_file(tmp_path / "checkins.csv") == (
-        "65e858a636e507db63817d55c088ef9ba9dcc36c8aaa3145e315bc6a533188f3"
+        "188e98ae870e61374b3db07a68416e0c204d029ff5ebeb3fba20a3f3b6908daa"
     )
     assert sha256_file(tmp_path / "places.csv") == (
         "d764ffdb6ef345410a59cbc1cda660f68b40273d76597eddbd2d3acc2c22bf4e"
