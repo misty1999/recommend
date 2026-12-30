@@ -162,3 +162,16 @@ def test_evaluate_rejects_no_rows_to_evaluate():
 
     with pytest.raises(ValueError):
         evaluate(model, states, PLACES, k=10)
+
+
+def test_evaluate_excludes_visited_places():
+    train = checkins([[1, 10, "2010-01-01"], [1, 10, "2010-01-02"], [2, 20, "2010-01-03"]])
+    model = PopularityRecommender()
+    model.fit(train, PLACES)
+    states = make_states(train, checkins([[1, 20, "2010-02-01"]], known=[True]))
+
+    result, _ = evaluate(model, states, PLACES, k=10, exclude_visited=True)
+
+    # 人気度 1 位の地点 10 は訪問済みなので外れ、地点 20 が 1 位になる
+    assert result["places"][0] == [20]
+    assert result["rank"][0] == 1
