@@ -1,0 +1,8 @@
+processed_dir: data/processed/gowalla_ny
+split_dir: data/processed/gowalla_ny/split
+eval_file: valid.csv
+seed: 0
+k: 10
+category_popularity:
+  category: category
+  shrinkage: 20

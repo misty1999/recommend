@@ -5,6 +5,9 @@ split_dir: data/processed/gowalla_ny/split
 # 評価する期間。モデルやパラメータを選ぶ間は valid.csv。test.csv は最終評価（#30）で 1 回だけ使う
 eval_file: valid.csv
 
+# 乱数シード（src/experiment.py の set_seed。ベースラインは乱数を使わない）
+seed: 0
+
 # 推薦リストの長さ。Hit Rate・NDCG は @5 と @10、MRR はこの長さまでで計算する
 k: 10
 

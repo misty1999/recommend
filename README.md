@@ -74,4 +74,7 @@ uv run python -m src.data.split       # 時系列分割（data/processed/gowalla
 
 ```sh
 uv run python -m src.evaluation.evaluate  # ベースラインの評価（configs/evaluation.yaml。既定は検証データ）
+uv run python -m src.experiment reproduce experiments/runs/<日時>-<名前>  # 記録した評価の再現
 ```
+
+実行のたびに、設定・シード・Git のコミット・データのハッシュ・結果を `experiments/runs/` に保存する。詳細は [docs/experiments.md](docs/experiments.md) を参照。

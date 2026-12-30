@@ -1,6 +1,7 @@
 """実データでの評価（逐次評価）。
 
-使い方: uv run python -m src.evaluation.evaluate
+使い方: uv run python -m src.evaluation.evaluate [--config configs/evaluation.yaml]
+実行のたびに、設定・結果などを experiments/runs/ に保存する（src/experiment.py）
 - 評価する行は、評価期間（検証またはテスト）のうちユーザーと地点の両方が訓練データにある行（known）
 - 各行の状態の履歴は、そのユーザーの訓練データの行と評価期間の行のうち、予測時刻より厳密に前の行。
   評価期間の行は、正解を予測した後に観測として履歴に加える（逐次評価）。
@@ -117,28 +118,52 @@ def build_models(config: dict) -> dict[str, Recommender]:
     }
 
 
-def run(config: dict) -> pd.DataFrame:
+def data_files(config: dict) -> list[Path]:
     split_dir = Path(config["split_dir"])
-    places = pd.read_csv(Path(config["processed_dir"]) / "places.csv")
-    train = pd.read_csv(split_dir / "train.csv", parse_dates=["datetime"])
-    period = pd.read_csv(split_dir / config["eval_file"], parse_dates=["datetime"])
+    return [
+        Path(config["processed_dir"]) / "places.csv",
+        split_dir / "train.csv",
+        split_dir / config["eval_file"],
+    ]
+
+
+def run(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """評価結果と、学習・推論の時間（実行ごとに変わる）を返す。"""
+    places_path, train_path, period_path = data_files(config)
+    places = pd.read_csv(places_path)
+    train = pd.read_csv(train_path, parse_dates=["datetime"])
+    period = pd.read_csv(period_path, parse_dates=["datetime"])
     states = make_states(train, period)
 
     summaries = {}
+    timings = {}
     for name, model in build_models(config).items():
         start = time.perf_counter()
         model.fit(train, places)
         fit_seconds = time.perf_counter() - start
         result, ms_per_row = evaluate(model, states, places, config["k"])
-        summary = summarize(result, train["placeid"].nunique())
-        summary["学習時間（秒）"] = round(fit_seconds, 2)
-        summary["推論時間（ミリ秒/件）"] = round(ms_per_row, 3)
-        summaries[name] = summary
-    return pd.DataFrame(summaries)
+        summaries[name] = summarize(result, train["placeid"].nunique())
+        timings[name] = {
+            "学習時間（秒）": round(fit_seconds, 2),
+            "推論時間（ミリ秒/件）": round(ms_per_row, 3),
+        }
+    return pd.DataFrame(summaries), pd.DataFrame(timings)
 
 
 if __name__ == "__main__":
-    from src.config import load_config
+    import argparse
 
-    table = run(load_config("configs/evaluation.yaml"))
-    print(table.to_string())
+    from src.config import load_config
+    from src.experiment import save_run, set_seed
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/evaluation.yaml")
+    config = load_config(parser.parse_args().config)
+    set_seed(config["seed"])
+    results, timings = run(config)
+    print(pd.concat([results, timings]).to_string())
+    models = {name: type(model).__name__ for name, model in build_models(config).items()}
+    run_dir = save_run(
+        "evaluate", "src.evaluation.evaluate", config, data_files(config), models, results, timings
+    )
+    print(f"{run_dir} に保存しました")
