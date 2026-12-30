@@ -67,3 +67,11 @@ uv run python -m src.data.split       # 時系列分割（data/processed/gowalla
 - Rui Zhao, Yong Gao. *Discovering activity transition patterns in social media check-in behavior via temporal activity motifs*. Scientific Reports 15, 29030 (2025). https://doi.org/10.1038/s41598-025-14843-x
 - データ：Zhao, R., & Gao, Y. (2025). Gowalla check-in dataset (Version v1.0.0) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.15067024
 - ライセンス：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本リポジトリでは前処理・加工して使う
+
+## 評価
+
+全モデルは共通の推薦インターフェース（`src/recommendation/base.py`）で、同じ評価（`src/evaluation/evaluate.py`）にかける。評価の方法と結果は [docs/evaluation.md](docs/evaluation.md) を参照。
+
+```sh
+uv run python -m src.evaluation.evaluate  # ベースラインの評価（configs/evaluation.yaml。既定は検証データ）
+```
