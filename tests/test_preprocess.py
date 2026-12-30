@@ -155,6 +155,24 @@ def test_preprocess_drops_short_gaps():
     assert places["placeid"].tolist() == [10, 20, 30]
 
 
+def test_preprocess_measures_gaps_in_utc():
+    raw = pd.DataFrame(
+        {
+            "userid": [1, 1],
+            "placeid": [10, 30],
+            # 夏時間の開始日。現地時間では 65 分差だが、実際の経過時間は 5 分
+            "datetime": ["2010-03-14 01:55:00", "2010-03-14 03:00:00"],
+            "lat": [40.5, 40.7],
+            "lng": [-74.0, -74.0],
+            "spot_categories": [category_text(2, "Travel"), category_text(10, "Coffee Shop")],
+        }
+    )
+
+    checkins, _ = preprocess(raw, build_category_table(STRUCTURE, READJUSTED), CONFIG)
+
+    assert checkins["placeid"].tolist() == [10]
+
+
 def test_preprocess_rejects_place_with_two_categories():
     raw = pd.DataFrame(
         {
