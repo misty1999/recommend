@@ -6,7 +6,7 @@ import pytest
 from src.evaluation.evaluate import evaluate, make_states, summarize
 from src.evaluation.metrics import category_entropy, hit_rate, ndcg, reciprocal_rank
 from src.models.popularity import CategoryPopularityRecommender, PopularityRecommender
-from src.recommendation.base import top_k
+from src.recommendation.base import State, top_k
 
 PLACES = pd.DataFrame(
     {
@@ -119,11 +119,46 @@ def test_summarize_macro_and_micro_averages():
     model = PopularityRecommender()
     model.fit(train, PLACES)
 
-    result, _ = evaluate(model, make_states(train, period), PLACES, k=1)
-    summary = summarize(result, n_candidates=2)
+    result, _ = evaluate(model, make_states(train, period), PLACES, k=10)
+    summary = summarize(result, n_candidates=4)
 
-    # ユーザー 1 は 3 件すべて当たり、ユーザー 2 は 1 件外れる
-    assert summary["全体・mrr（マイクロ）"] == 0.75
-    assert summary["全体・mrr（マクロ）"] == 0.5
+    # ユーザー 1 の正解（地点 10）は 3 件とも 1 位、ユーザー 2 の正解（地点 20）は 2 位
+    assert summary["全体・mrr（マイクロ）"] == 0.875
+    assert summary["全体・mrr（マクロ）"] == 0.75
     assert summary["既訪問の正解の割合"] == 1.0
+    # 推薦に入った地点は 10・20 の 2 つ
     assert summary["候補カバレッジ"] == 0.5
+
+
+def test_category_popularity_for_unseen_user_weights_category_share():
+    # 地点 10（Outdoors 扱い）は 4 件で人気度は 1 位。Food の地点 20・30 は 3 件ずつだが、
+    # Food 全体の割合が高いため、訓練データにいないユーザーには 20・30 が上になる
+    places = PLACES.assign(activity_type=["Outdoors", "Food", "Food"])
+    rows = [[1, 10, "2010-01-01"]] * 4 + [[1, 20, "2010-01-02"]] * 3 + [[1, 30, "2010-01-03"]] * 3
+    train = checkins(rows)
+    model = CategoryPopularityRecommender("activity_type", shrinkage=1)
+    model.fit(train, places)
+
+    state = State(userid=99, datetime=pd.Timestamp("2010-02-01"), history=train.iloc[:0])
+
+    assert [r.placeid for r in model.recommend(state, 3)] == [20, 30, 10]
+
+
+def test_evaluate_rejects_short_lists():
+    train = checkins([[1, 10, "2010-01-01"]])
+    model = PopularityRecommender()
+    model.fit(train, PLACES)
+    states = make_states(train, checkins([[1, 10, "2010-02-01"]], known=[True]))
+
+    with pytest.raises(ValueError):
+        evaluate(model, states, PLACES, k=5)
+
+
+def test_evaluate_rejects_no_rows_to_evaluate():
+    train = checkins([[1, 10, "2010-01-01"]])
+    model = PopularityRecommender()
+    model.fit(train, PLACES)
+    states = make_states(train, checkins([[2, 10, "2010-02-01"]], known=[False]))
+
+    with pytest.raises(ValueError):
+        evaluate(model, states, PLACES, k=10)

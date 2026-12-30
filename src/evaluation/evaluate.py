@@ -46,6 +46,11 @@ def evaluate(
     model: Recommender, states: list[tuple[State, int]], places: pd.DataFrame, k: int
 ) -> tuple[pd.DataFrame, float]:
     """行ごとの結果と、1 行あたりの推論時間（ミリ秒）を返す。"""
+    if k < max(KS):
+        # k 件より下の順位が分からず、@10 などの指標が正しく計算できないため
+        raise ValueError(f"k は {max(KS)} 以上にしてください: {k}")
+    if not states:
+        raise ValueError("評価する行（ユーザーと地点の両方が訓練データにある行）がありません")
     activity = places.set_index("placeid")["activity_type"]
     rows = []
     start = time.perf_counter()
