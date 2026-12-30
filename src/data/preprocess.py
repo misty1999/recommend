@@ -15,6 +15,18 @@ import pandas as pd
 
 from src.data.download import CHECKIN_CSV, READJUSTED_JSON, STRUCTURE_JSON, sha256_file, verify
 
+TIMEZONE = "America/New_York"
+
+
+def to_utc(datetimes: pd.Series) -> pd.Series:
+    """現地時間（タイムゾーンなし）を UTC に変換する。経過時間の計算に使う。
+
+    夏時間の切り替えで存在しない時刻は切り替え後の時刻に寄せ、二通りに読める時刻は夏時間側として読む。
+    この規則では現地時間の順序が UTC でも保たれる。
+    """
+    local = datetimes.dt.tz_localize(TIMEZONE, nonexistent="shift_forward", ambiguous=True)
+    return local.dt.tz_convert("UTC")
+
 
 def parse_category(text: str) -> tuple[int, str]:
     """カテゴリの文字列から (カテゴリ ID, 名前) を取り出す。
@@ -96,6 +108,11 @@ def preprocess(
     # 時刻は現地時間（タイムゾーンなし）のまま扱う。同じ時刻の行は元の順序を保つ
     df = df.assign(datetime=pd.to_datetime(df["datetime"], format="%Y-%m-%d %H:%M:%S"))
     df = df.sort_values(["userid", "datetime"], kind="stable", ignore_index=True)
+
+    # 同じユーザーの直前の行から min_gap_minutes 分未満のチェックインを除く
+    # （実際の訪問と考えにくいため。0 なら除かない）。経過時間は UTC に変換して計算する
+    gap = to_utc(df["datetime"]).groupby(df["userid"]).diff()
+    df = df[~(gap < pd.Timedelta(minutes=config["min_gap_minutes"]))].reset_index(drop=True)
     checkins = df[["userid", "placeid", "datetime"]]
 
     places = df[["placeid", "lat", "lng", "spot_categories"]].drop_duplicates()
