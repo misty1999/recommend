@@ -5,7 +5,7 @@ split_dir: data/processed/gowalla_ny/split
 # 評価する期間。モデルやパラメータを選ぶ間は valid.csv。test.csv は最終評価（#30）で 1 回だけ使う
 eval_file: valid.csv
 
-# 乱数シード（src/experiment.py の set_seed。ベースラインは乱数を使わない）
+# 乱数シード（src/experiment.py の set_seed。GeoMF の潜在ベクトルの初期値にも使う）
 seed: 0
 
 # 推薦リストの長さ。Hit Rate・NDCG は @5 と @10、MRR はこの長さまでで計算する
@@ -18,3 +18,19 @@ category_popularity:
   # 列は activity_type・top_category・category、強さは 5・20・100・500 から
   category: category
   shrinkage: 20
+
+# GeoMF（src/models/geomf/model.py、docs/geomf.md）。カテゴリなし・ありの両方を評価する
+# 検証データの訪問済み除外の Hit@10（マクロ平均）で選んだ（docs/geomf.md の「ハイパーパラメータの選択」）。
+# 全体の Hit@10 で選んだ設定（dim 64・gamma 100・alpha 10・l1 1・1 km）から 1 つずつ変えた後、
+# 良かった値を組み合わせた
+geomf:
+  dim: 64            # 潜在ベクトルの次元（16・32・64・128 から）
+  gamma: 100.0       # P・Q の L2 正則化（1・10・30・50・100・200・300・1000 から）
+  alpha: 10.0        # 訪問回数の信頼度の重み w = 1 + alpha log(1 + 回数 / epsilon)（1・10・40 から）
+  epsilon: 1.0
+  l1: 1.0            # 活動範囲 X の L1 正則化（0.1・1・10 から）
+  category_l1: 10.0  # カテゴリありの、カテゴリの重みの L1 正則化（0.1・1・10 から）
+  cell_km: 2.0       # グリッドのセルの大きさ（0.5・1・2・3・5 km から。sigma_km と同じ値で比べた）
+  sigma_km: 2.0      # 影響範囲のガウス核の幅
+  iterations: 10     # P・Q・X の交互更新の回数
+  x_steps: 1         # 1 回の交互更新での X の射影勾配法の回数

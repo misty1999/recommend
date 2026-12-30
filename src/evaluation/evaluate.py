@@ -8,6 +8,7 @@
   履歴に入れるのは候補集合（訓練データの地点）にある地点だけ
 - 指標はユーザーごとに平均してからユーザー間で平均する（マクロ平均）。
   比較のため行の単純平均（マイクロ平均）も出す
+- 訪問済み除外: 正解が新規の地点の行だけを、履歴にある地点を候補から外して評価する
 """
 
 import time
@@ -16,6 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.evaluation.metrics import category_entropy, hit_rate, ndcg, reciprocal_rank
+from src.models.geomf.model import GeoMFRecommender
 from src.models.popularity import CategoryPopularityRecommender, PopularityRecommender
 from src.recommendation.base import Recommender, State
 
@@ -44,9 +46,16 @@ def make_states(train: pd.DataFrame, period: pd.DataFrame) -> list[tuple[State, 
 
 
 def evaluate(
-    model: Recommender, states: list[tuple[State, int]], places: pd.DataFrame, k: int
+    model: Recommender,
+    states: list[tuple[State, int]],
+    places: pd.DataFrame,
+    k: int,
+    exclude_visited: bool = False,
 ) -> tuple[pd.DataFrame, float]:
-    """行ごとの結果と、1 行あたりの推論時間（ミリ秒）を返す。"""
+    """行ごとの結果と、1 行あたりの推論時間（ミリ秒）を返す。
+
+    exclude_visited: 履歴にある地点を除いた上位 k 件で評価する
+    """
     if k < max(KS):
         # k 件より下の順位が分からず、@10 などの指標が正しく計算できないため
         raise ValueError(f"k は {max(KS)} 以上にしてください: {k}")
@@ -55,7 +64,14 @@ def evaluate(
     activity = places.set_index("placeid")["activity_type"]
     rows = []
     start = time.perf_counter()
-    lists = [model.recommend(state, k) for state, _ in states]
+    if exclude_visited:
+        lists = []
+        for state, _ in states:
+            seen = set(state.history["placeid"])
+            recs = [r for r in model.recommend(state, k + len(seen)) if r.placeid not in seen]
+            lists.append(recs[:k])
+    else:
+        lists = [model.recommend(state, k) for state, _ in states]
     elapsed = time.perf_counter() - start
     for (state, target), recs in zip(states, lists, strict=True):
         ids = [r.placeid for r in recs]
@@ -110,11 +126,14 @@ def summarize(result: pd.DataFrame, n_candidates: int) -> dict:
 
 def build_models(config: dict) -> dict[str, Recommender]:
     category = config["category_popularity"]
+    geomf = config["geomf"]
     return {
         "人気度": PopularityRecommender(),
         "カテゴリ人気度": CategoryPopularityRecommender(
             category["category"], category["shrinkage"]
         ),
+        "GeoMF": GeoMFRecommender({**geomf, "use_category": False}, config["seed"]),
+        "GeoMF（カテゴリあり）": GeoMFRecommender({**geomf, "use_category": True}, config["seed"]),
     }
 
 
@@ -134,6 +153,7 @@ def run(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     train = pd.read_csv(train_path, parse_dates=["datetime"])
     period = pd.read_csv(period_path, parse_dates=["datetime"])
     states = make_states(train, period)
+    new_states = [(s, target) for s, target in states if not s.history["placeid"].eq(target).any()]
 
     summaries = {}
     timings = {}
@@ -143,6 +163,10 @@ def run(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
         fit_seconds = time.perf_counter() - start
         result, ms_per_row = evaluate(model, states, places, config["k"])
         summaries[name] = summarize(result, train["placeid"].nunique())
+        excluded, _ = evaluate(model, new_states, places, config["k"], exclude_visited=True)
+        for key, value in summarize(excluded, train["placeid"].nunique()).items():
+            if key.startswith("全体・") or key == "候補カバレッジ":
+                summaries[name][f"訪問済み除外・{key.removeprefix('全体・')}"] = value
         timings[name] = {
             "学習時間（秒）": round(fit_seconds, 2),
             "推論時間（ミリ秒/件）": round(ms_per_row, 3),
