@@ -14,6 +14,7 @@
 | `split.yaml` | 時系列分割（`src/data/split.py`） | #22 |
 | `evaluation.yaml` | 実データでの評価とベースライン（`src/evaluation/evaluate.py`） | #23 |
 | `evaluation.yaml` のモデルごとの節（例：`geomf`） | GeoMF・Flashback・強化学習の学習の設定。評価と同じファイルに置き、実行の記録の `config.yaml` に全て残るようにする | #25・#26・#29 |
+| `evaluation.yaml` の `ltr` | 学習による順位付け（`src/evaluation/ltr.py`） | #50 |
 | 環境の設定（例：`simulator.yaml`） | 確率的ユーザー環境 | #27 |
 
 現在存在しないファイルについては、該当するモデルや環境を実装する際にそれぞれの Issue で追加する。
