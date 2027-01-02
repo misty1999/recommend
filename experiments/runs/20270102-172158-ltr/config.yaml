@@ -1,0 +1,54 @@
+processed_dir: data/processed/gowalla_ny
+split_dir: data/processed/gowalla_ny/split
+eval_file: valid.csv
+seed: 0
+k: 10
+category_popularity:
+  category: category
+  shrinkage: 20
+geomf:
+  dim: 64
+  gamma: 100.0
+  alpha: 10.0
+  epsilon: 1.0
+  l1: 1.0
+  category_l1: 10.0
+  cell_km: 2.0
+  sigma_km: 2.0
+  iterations: 10
+  x_steps: 1
+ltr:
+  pool_size: 100
+  n_folds: 8
+  fold_days: 51
+  min_place: 10
+  min_user: 10
+  negative_rate: 0.2
+  max_rounds: 2000
+  early_stopping_rounds: 100
+  final_rounds_ratio: 1.1
+  params:
+    objective: lambdarank
+    metric: ndcg
+    eval_at:
+    - 10
+    learning_rate: 0.05
+    min_data_in_leaf: 100
+    feature_fraction: 0.7
+    bagging_fraction: 0.8
+    bagging_freq: 1
+    lambda_l2: 10
+    num_threads: 8
+    deterministic: true
+    force_row_wise: true
+    verbose: -1
+  grid:
+  - num_leaves: 15
+    lambdarank_truncation_level: 10
+  - num_leaves: 31
+    lambdarank_truncation_level: 20
+  seeds:
+  - 0
+  - 1
+  - 2
+  - 3
