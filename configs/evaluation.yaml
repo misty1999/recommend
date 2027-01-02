@@ -34,3 +34,37 @@ geomf:
   sigma_km: 2.0      # 影響範囲のガウス核の幅
   iterations: 10     # P・Q・X の交互更新の回数
   x_steps: 1         # 1 回の交互更新での X の射影勾配法の回数
+
+# 学習による順位付け（LTR。src/evaluation/ltr.py、docs/ltr.md）。訪問済み除外だけを評価する
+# 候補・特徴・内部分割は、検証データの訪問済み除外の Hit@10（マクロ平均）を見ながら決めた（docs/ltr.md）
+ltr:
+  pool_size: 100     # 手がかりごとに候補に加える件数（100・150 から。150 は候補に正解がある割合は上がるが
+                     # Hit@10 は上がらなかった）
+  n_folds: 8         # 内部分割の数（4・6・8 から）
+  fold_days: 51      # 内部分割 1 つの長さ（日）。検証データの期間とほぼ同じ
+  min_place: 10      # 内部分割の訓練データの絞り込み（configs/split.yaml と同じ）
+  min_user: 10
+  negative_rate: 0.2 # 学習に残す負例の割合（0.2・0.5 から。全件では学習が遅すぎた）
+  max_rounds: 2000
+  early_stopping_rounds: 100  # 内部分割 1 での早期終了
+  final_rounds_ratio: 1.1     # 全内部分割で学び直すときの回数（早期終了の回数の倍率）
+  params:
+    objective: lambdarank
+    metric: ndcg
+    eval_at: [10]
+    learning_rate: 0.05
+    min_data_in_leaf: 100
+    feature_fraction: 0.7
+    bagging_fraction: 0.8
+    bagging_freq: 1
+    lambda_l2: 10
+    num_threads: 8
+    deterministic: true
+    force_row_wise: true
+    verbose: -1
+  # 設定ごと・種ごとに学び、全部の点数を行の中の順位の割合にして平均する
+  # （葉 63・学習率 0.03 は内部分割 1 でも低かった。種 1 つより平均の方が検証で安定して高かった）
+  grid:
+    - {num_leaves: 15, lambdarank_truncation_level: 10}
+    - {num_leaves: 31, lambdarank_truncation_level: 20}
+  seeds: [0, 1, 2, 3]
