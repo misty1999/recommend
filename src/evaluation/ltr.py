@@ -4,8 +4,10 @@
 実行のたびに、設定・結果などを experiments/runs/ に保存する（src/experiment.py）
 - 内部分割 k（1 が最も新しい）: 評価期間 [end_k - fold_days, end_k)、
   end_k = 評価期間の最初の時刻 - fold_days (k - 1) 日。それより前の訓練データで候補と特徴を作る
-- 順位付けのモデル（LightGBM の lambdarank）の設定は内部分割 1 の Hit@10（マクロ平均）で選び、
-  全内部分割で学び直して評価期間で測る。評価期間の正解は学習にも設定の選択にも使わない
+- 順位付けのモデル（LightGBM の lambdarank）は、設定（grid）ごと・乱数の種（seeds）ごとに、
+  内部分割 1 で早期終了して回数を決め、全内部分割で学び直して評価期間の候補を採点する。
+  全部のモデルの点数を行の中の順位の割合にして平均したものを「LTR」とする。
+  評価期間の正解は学習にも回数の決定にも使わない
 - 評価する行は src/evaluation/evaluate.py の訪問済み除外と同じ（正解が履歴にない行）。
   正解が候補にない行は外れとして数える
 """
@@ -54,6 +56,12 @@ def ranks(df: pd.DataFrame, score: np.ndarray) -> pd.DataFrame:
     values = [int(x) if x <= max(KS) else None for x in rank.fillna(np.inf)]
     out["rank"] = pd.Series(values, index=out.index, dtype=object)
     return out
+
+
+def average_rank(df: pd.DataFrame, scores: list[np.ndarray]) -> np.ndarray:
+    """複数のモデルの点数を、行（sid）の中の順位の割合（0〜1、大きいほど上位）にして平均する。"""
+    pct = [df[["sid"]].assign(s=s).groupby("sid")["s"].rank(pct=True) for s in scores]
+    return np.mean(pct, axis=0)
 
 
 def hit10_macro(df: pd.DataFrame, score: np.ndarray) -> float:
@@ -111,28 +119,41 @@ def run(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     start = time.perf_counter()
     rest = pd.concat([df for k, df in train_folds.items() if k != 1])
     everything = pd.concat(train_folds.values())
-    summaries = {}
-    best = None
+    # 設定ごと・種ごとの内部分割 1 と評価期間の点数
+    inner_scores, scores = {}, {}
     for i, grid in enumerate(ltr["grid"], 1):
-        params = {**ltr["params"], **grid, "seed": config["seed"]}
-        model = lgb.train(
-            params,
-            to_dataset(rest, feats),
-            ltr["max_rounds"],
-            valid_sets=[to_dataset(train_folds[1], feats)],
-            callbacks=[lgb.early_stopping(ltr["early_stopping_rounds"], verbose=False)],
-        )
-        score = model.predict(holdout[feats], num_iteration=model.best_iteration)
-        inner = hit10_macro(holdout, score)
-        rounds = int(model.best_iteration * ltr["final_rounds_ratio"]) + 1
-        full = lgb.train(params, to_dataset(everything, feats), rounds)
-        summary = summarize(ranks(evaluated, full.predict(evaluated[feats])))
-        summary = {"内部分割 1 の Hit@10（マクロ）": inner, "学習の回数": rounds, **summary}
-        summaries[f"設定 {i}"] = summary
-        if best is None or inner > summaries[best]["内部分割 1 の Hit@10（マクロ）"]:
-            best = f"設定 {i}"
+        for seed in ltr["seeds"]:
+            params = {**ltr["params"], **grid, "seed": seed}
+            model = lgb.train(
+                params,
+                to_dataset(rest, feats),
+                ltr["max_rounds"],
+                valid_sets=[to_dataset(train_folds[1], feats)],
+                callbacks=[lgb.early_stopping(ltr["early_stopping_rounds"], verbose=False)],
+            )
+            inner_scores[(i, seed)] = model.predict(
+                holdout[feats], num_iteration=model.best_iteration
+            )
+            rounds = int(model.best_iteration * ltr["final_rounds_ratio"]) + 1
+            full = lgb.train(params, to_dataset(everything, feats), rounds)
+            scores[(i, seed)] = full.predict(evaluated[feats])
+            print(f"設定 {i}・種 {seed}: 学習の回数 {rounds}", flush=True)
     train_seconds = time.perf_counter() - start
-    summaries = {f"LTR（{name}）" if name != best else "LTR": s for name, s in summaries.items()}
+
+    # 全部の平均を「LTR」、設定ごとの種の平均と種 1 つのモデルを参考にする
+    groups = {"LTR": list(scores)}
+    for i in range(1, len(ltr["grid"]) + 1):
+        groups[f"LTR（設定 {i}）"] = [key for key in scores if key[0] == i]
+        groups[f"LTR（設定 {i}・種 {ltr['seeds'][0]}）"] = [(i, ltr["seeds"][0])]
+    summaries = {}
+    for name, keys in groups.items():
+        inner = hit10_macro(holdout, average_rank(holdout, [inner_scores[k] for k in keys]))
+        score = average_rank(evaluated, [scores[k] for k in keys])
+        summaries[name] = {
+            "内部分割 1 の Hit@10（マクロ）": inner,
+            "モデルの数": len(keys),
+            **summarize(ranks(evaluated, score)),
+        }
     timings = pd.DataFrame(
         {
             "LTR": {

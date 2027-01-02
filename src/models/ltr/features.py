@@ -70,6 +70,20 @@ def build(train, period, places, geomf_params, seed, pool_size, name):
     cat_hour = (cat_hour + 1) / (cat_hour.sum(1, keepdims=True) + n_cat)
     cat_all = np.bincount(cat_codes[train_idx], minlength=n_cat) + 1
     cat_lift = np.log(cat_hour / (cat_all / cat_all.sum()))
+    # 時刻（24 区分）と曜日 × 時刻（168 区分）ごとの地点の訪問数（開いていそうな時刻の手がかり）
+    h24 = train["datetime"].dt.hour.to_numpy()
+    how = train["datetime"].dt.day_of_week.to_numpy() * 24 + h24
+    pop_h24 = np.zeros((24, n))
+    np.add.at(pop_h24, (h24, train_idx), 1)
+    pop_how = np.zeros((168, n))
+    np.add.at(pop_how, (how, train_idx), 1)
+    # カテゴリ × 時刻、地点 × 曜日、地点の時刻の分布（前後 1 時間でならす）
+    cat_h24 = np.zeros((24, n_cat))
+    np.add.at(cat_h24, (h24, cat_codes[train_idx]), 1)
+    pop_dow = np.zeros((7, n))
+    np.add.at(pop_dow, (train["datetime"].dt.day_of_week.to_numpy(), train_idx), 1)
+    smooth = pop_h24 + np.roll(pop_h24, 1, 0) + np.roll(pop_h24, -1, 0) + 0.1
+    place_prof = smooth / np.linalg.norm(smooth, axis=0, keepdims=True)
 
     # 遷移（同じユーザーの連続した 2 行）
     tr = train.sort_values(["userid", "datetime"], kind="stable")
@@ -335,6 +349,29 @@ def build(train, period, places, geomf_params, seed, pool_size, name):
         lo7 = np.searchsorted(times, np.datetime64(s.datetime - pd.Timedelta(days=7)))
         rt1 = np.log1p(np.bincount(pidx[lo1:hi], minlength=n))
         rt7 = np.log1p(np.bincount(pidx[lo7:hi], minlength=n))
+        # 全員の直近の訪問（30 分〜6 時間）と、最後に誰かが訪れてからの時間（24 時間まで）
+        buzz = {}
+        for hrs in (0.5, 1, 3, 6):
+            lo_b = np.searchsorted(times, np.datetime64(s.datetime - pd.Timedelta(hours=hrs)))
+            buzz[hrs] = np.bincount(pidx[lo_b:hi], minlength=n)
+        lo24b = np.searchsorted(times, np.datetime64(s.datetime - pd.Timedelta(hours=24)))
+        last_age = np.full(n, 24.0)
+        age_h = (tnow - times[lo24b:hi]) / np.timedelta64(1, "h")
+        np.minimum.at(last_age, pidx[lo24b:hi], age_h)
+        # 直近の訪問ほど重くした合計（15 分・1 時間・6 時間で減衰）、
+        # 普段（直近 7 日の 6 時間あたり）との比、周り 0.7 km の直近 3 時間と 1 時間の減衰、
+        # 同じカテゴリの直近 3 時間
+        decay_q = np.bincount(pidx[lo24b:hi], weights=np.exp(-age_h * 4), minlength=n)
+        decay1 = np.bincount(pidx[lo24b:hi], weights=np.exp(-age_h), minlength=n)
+        decay6 = np.bincount(pidx[lo24b:hi], weights=np.exp(-age_h / 6), minlength=n)
+        week = np.bincount(pidx[lo7:hi], minlength=n)
+        trend = np.log((buzz[6] + 1) / (week / 28 + 1))
+        area3 = K @ buzz[3].astype(float)
+        area_d1 = K @ decay1
+        cat3 = np.bincount(cat_codes, weights=buzz[3], minlength=n_cat)[cat_codes]
+        # 直前の地点からの、直近 6 時間・24 時間の全員の移動先
+        rtr6h = recent_trans(last, s.datetime, 0.25)
+        rtr24h = recent_trans(last, s.datetime, 1)
         d_last = np.hypot(X - X[last], Y - Y[last])
         d_prev = np.hypot(X - X[prev], Y - Y[prev])
         d_center = np.hypot(X - np.median(X[hidx]), Y - np.median(Y[hidx]))
@@ -358,6 +395,19 @@ def build(train, period, places, geomf_params, seed, pool_size, name):
         cat_hist = np.bincount(cat_codes[hidx], minlength=n_cat)
         cat_pref = (cat_hist[cat_codes] + 1) / (len(hidx) + n_cat)
         hour = s.datetime.hour // 4
+        # 予測時刻の前後 1 時間の訪問数（時刻・曜日 × 時刻）、カテゴリの時刻の上振れ、
+        # 本人と地点の時刻の分布の近さ、曜日の割合
+        hh = s.datetime.hour
+        hrs3 = [(hh - 1) % 24, hh, (hh + 1) % 24]
+        near_h = pop_h24[hrs3].sum(0)
+        wh = s.datetime.day_of_week * 24 + hh
+        near_how = pop_how[[(wh - 1) % 168, wh, (wh + 1) % 168]].sum(0)
+        cat_now = (cat_h24[hrs3].sum(0) + 1) / (cat_h24.sum(0) + 8)
+        all_now = cat_h24[hrs3].sum() / cat_h24.sum()
+        u_h = np.bincount(h["datetime"].dt.hour.to_numpy(), minlength=24).astype(float)
+        u_h = u_h + np.roll(u_h, 1) + np.roll(u_h, -1) + 0.1
+        time_fit = (u_h / np.linalg.norm(u_h)) @ place_prof
+        dow_share = (pop_dow[s.datetime.day_of_week] + 1 / 7) / (pop + 1)
         g0 = G[False][gusers.get_loc(s.userid)]
         g1 = G[True][gusers.get_loc(s.userid)]
         uc = ucf[uidx.get_loc(s.userid)]
@@ -428,6 +478,12 @@ def build(train, period, places, geomf_params, seed, pool_size, name):
             rw2 + 1e-9 * lp,
             near_c24 + 1e-3 * lp,
             mc[0] + 1e-3 * lp,
+            buzz[3] + 1e-3 * lp,
+            buzz[3] * np.exp(-d_last / 2) + 1e-3 * lp,
+            decay1 + 1e-3 * lp,
+            area3 * np.exp(-d_last / 2) + 1e-3 * lp,
+            rtr24h + 1e-3 * lp,
+            decay1 * np.exp(-d_last) + 1e-3 * lp,
         ]
         pool = set()
         for sc in sources:
@@ -476,6 +532,28 @@ def build(train, period, places, geomf_params, seed, pool_size, name):
                         "mc05": mc[0][pool] * 1e3,
                         "mc3": mc[1][pool] * 1e3,
                         "ncat": ncat[pool],
+                        **{f"buzz{h}h": np.log1p(v[pool]) for h, v in buzz.items()},
+                        "last_age": last_age[pool],
+                        "decay1": np.log1p(decay1[pool]),
+                        "decay6": np.log1p(decay6[pool]),
+                        "trend": trend[pool],
+                        "area3": np.log1p(area3[pool]),
+                        "cat3": np.log1p(cat3[pool]),
+                        "area3_near": np.log1p(area3[pool]) * np.exp(-d_last[pool] / 2),
+                        "decay_q": np.log1p(decay_q[pool]),
+                        "area_d1": np.log1p(area_d1[pool]),
+                        "rtr6h": np.log1p(rtr6h[pool]),
+                        "rtr24h": np.log1p(rtr24h[pool]),
+                        "decay1_near": np.log1p(decay1[pool]) * np.exp(-d_last[pool]),
+                        "hour3": np.log1p(near_h[pool]),
+                        "hour3_share": (near_h[pool] + 0.125) / (pop[pool] + 1),
+                        "how3": np.log1p(near_how[pool]),
+                        "how3_share": (near_how[pool] + 0.02) / (pop[pool] + 1),
+                        "cat_now": np.log(cat_now[cat_codes[pool]] / all_now),
+                        "time_fit": time_fit[pool],
+                        "dow_share": dow_share[pool],
+                        "buzz3h_near": np.log1p(buzz[3][pool]) * np.exp(-d_last[pool] / 2),
+                        "buzz1h_near": np.log1p(buzz[1][pool]) * np.exp(-d_last[pool] / 2),
                         "cat_pref": cat_pref[pool],
                         "hshare": hour_share[hour][pool],
                         "clift": cat_lift[hour][cat_codes[pool]],

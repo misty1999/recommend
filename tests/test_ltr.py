@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.split import mark_known
-from src.evaluation.ltr import ranks, summarize
+from src.evaluation.ltr import average_rank, ranks, summarize
 from src.models.ltr.features import build, companion_pairs
 
 GEOMF = {
@@ -91,3 +91,13 @@ def test_ranks_treat_missing_and_low_targets_as_misses():
     # ユーザー 1 は 2 行のうち 1 行、ユーザー 2 は 0 行が当たり
     assert summary["訪問済み除外・hit@10（マクロ）"] == 0.25
     assert summary["訪問済み除外・hit@10（マイクロ）"] == round(1 / 3, 4)
+
+
+def test_average_rank_averages_percentiles_within_each_row():
+    df = pd.DataFrame({"sid": [0, 0, 1, 1]})
+    # 2 つのモデルの点数の大きさは違うが、行の中の順位の割合にしてから平均する
+    scores = [np.array([1.0, 2.0, 5.0, 3.0]), np.array([200.0, 100.0, 0.5, 0.9])]
+
+    avg = average_rank(df, scores)
+
+    assert list(avg) == [0.75, 0.75, 0.75, 0.75]

@@ -62,7 +62,9 @@ ltr:
     deterministic: true
     force_row_wise: true
     verbose: -1
-  # 内部分割 1 の Hit@10（マクロ平均）で 1 つを選ぶ（葉 63・学習率 0.03 は内部分割 1 でも低かった）
+  # 設定ごと・種ごとに学び、全部の点数を行の中の順位の割合にして平均する
+  # （葉 63・学習率 0.03 は内部分割 1 でも低かった。種 1 つより平均の方が検証で安定して高かった）
   grid:
     - {num_leaves: 15, lambdarank_truncation_level: 10}
     - {num_leaves: 31, lambdarank_truncation_level: 20}
+  seeds: [0, 1, 2, 3]
